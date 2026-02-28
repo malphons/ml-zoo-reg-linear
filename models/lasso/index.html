@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lasso Regression — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Lasso Regression (L1 regularization) with D3.js visualization and lambda slider.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Lasso Regression</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(88,166,255,.15);color:#58a6ff">Linear</span>
+                <span class="model-hero__year">Est. 1996</span>
+            </div>
+            <p class="model-hero__desc">
+                Linear regression with L1 regularization that drives some coefficients to exactly zero
+                for automatic feature selection.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-residuals">Show Residuals</button>
+                <button class="model-diagram__btn" id="btn-toggle-ols">Show OLS Line</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Lambda Slider -->
+        <div class="model-slider" id="slider-lambda">
+            <span class="model-slider__label">&lambda; (lambda):</span>
+            <input type="range" class="model-slider__input" min="0" max="100" step="0.5" value="1">
+            <span class="model-slider__value">1.0</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    The Lasso (Least Absolute Shrinkage and Selection Operator) extends OLS by adding an
+                    L1 penalty on the coefficients. Unlike Ridge regression, the L1 penalty can drive
+                    coefficients to <strong>exactly zero</strong>, effectively performing automatic feature
+                    selection. This makes Lasso especially valuable when you suspect only a subset of
+                    features are truly relevant.
+                </p>
+                <p>
+                    The hyperparameter $\lambda$ controls sparsity: at $\lambda = 0$, Lasso is identical to
+                    OLS; as $\lambda$ increases, more coefficients are forced to zero until eventually the
+                    model predicts only the mean of $y$.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>You suspect many features are irrelevant and want automatic feature selection</li>
+                    <li>You need a sparse, interpretable model</li>
+                    <li>High-dimensional datasets with p &gt; n (more features than observations)</li>
+                    <li>You want to identify the most important predictors</li>
+                    <li>Building a parsimonious model for production deployment</li>
+                </ul>
+
+                <h3>Key Assumptions</h3>
+                <ul>
+                    <li><strong>Linearity</strong> &mdash; the true relationship is linear in parameters</li>
+                    <li><strong>Independence</strong> &mdash; observations are independent of each other</li>
+                    <li><strong>Sparsity</strong> &mdash; the method works best when the true model is sparse</li>
+                    <li><strong>Appropriate $\lambda$</strong> &mdash; selected via cross-validation</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Performs automatic feature selection (sparse solutions)</li>
+                            <li>Produces interpretable models with fewer active features</li>
+                            <li>Handles high-dimensional data (p &gt; n)</li>
+                            <li>Reduces overfitting through regularization</li>
+                            <li>Computationally efficient via coordinate descent</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>No closed-form solution (requires iterative optimization)</li>
+                            <li>Selects at most n features when p &gt; n</li>
+                            <li>Arbitrary selection among correlated features (picks one, drops others)</li>
+                            <li>Requires tuning $\lambda$ via cross-validation</li>
+                            <li>Coefficients are biased toward zero</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    Lasso modifies the OLS objective by adding an L1 penalty. Because the absolute value
+                    function has a "corner" at zero, the optimization can produce coefficients that are
+                    exactly zero &mdash; this is the key difference from Ridge.
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Penalized objective:</strong> Minimize
+                        $\frac{1}{2n}\|y - X\beta\|_2^2 + \lambda \|\beta\|_1$,
+                        where $\|\beta\|_1 = \sum_{j=1}^p |\beta_j|$ is the L1 norm.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Constrained form:</strong> Equivalently, minimize RSS subject to
+                        $\|\beta\|_1 \le t$. The L1 ball (a diamond/rhombus in 2D) has corners on
+                        the axes, so the RSS contour ellipsoid is likely to first touch a corner &mdash;
+                        setting one or more coefficients to exactly zero.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Coordinate descent:</strong> Since the L1 penalty is not differentiable at
+                        zero, Lasso is typically solved by coordinate descent. For each coefficient $\beta_j$:
+                        compute the partial residual, then apply the <em>soft-thresholding operator</em>.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Soft-thresholding:</strong> The update rule is
+                        $\hat{\beta}_j \leftarrow S(\tilde{\beta}_j,\, \lambda)$ where
+                        $S(z, \gamma) = \text{sign}(z) \cdot \max(0,\, |z| - \gamma)$.
+                        Values within $[-\gamma, \gamma]$ are shrunk to exactly zero.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Bayesian interpretation:</strong> Lasso is the MAP estimate under a Laplace
+                        (double-exponential) prior on the coefficients, which has more mass at zero than the
+                        Gaussian prior used by Ridge.
+                    </li>
+                </ol>
+                <p>
+                    Use the $\lambda$ slider above the tabs to see how increasing regularization first
+                    shrinks and then zeros out the slope coefficient. Toggle "Show OLS Line" to compare
+                    the Lasso fit with the unregularized solution.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Lasso Loss Function</div>
+                    <p>$$\mathcal{L}_{\text{lasso}}(\beta) = \frac{1}{2n}\|y - X\beta\|_2^2 + \lambda \|\beta\|_1 = \frac{1}{2n}\sum_{i=1}^n (y_i - x_i^T\beta)^2 + \lambda \sum_{j=1}^p |\beta_j|$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Soft-Thresholding Operator</div>
+                    <p>$$S(z, \gamma) = \text{sign}(z) \cdot \max(0,\, |z| - \gamma) = \begin{cases} z - \gamma & \text{if } z > \gamma \\ 0 & \text{if } |z| \le \gamma \\ z + \gamma & \text{if } z < -\gamma \end{cases}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Coordinate Descent Update</div>
+                    <p>For each feature $j$, compute the partial residual $r_j = y - X_{-j}\beta_{-j}$, then:</p>
+                    <p>$$\hat{\beta}_j = \frac{1}{x_j^T x_j} \, S\!\big(x_j^T r_j,\; n\lambda\big)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Subgradient Optimality Condition</div>
+                    <p>$$-\frac{1}{n}X^T(y - X\hat{\beta}) + \lambda \, \partial\|\hat{\beta}\|_1 = 0$$</p>
+                    <p>where $\partial|\beta_j|$ is the subgradient: $\text{sign}(\beta_j)$ if $\beta_j \ne 0$, or any value in $[-1, 1]$ if $\beta_j = 0$.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Critical Lambda</div>
+                    <p>The smallest $\lambda$ that sets all coefficients to zero is:</p>
+                    <p>$$\lambda_{\max} = \frac{1}{n}\|X^T y\|_\infty = \frac{1}{n}\max_j |x_j^T y|$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Comparison: L1 vs L2 Geometry</div>
+                    <p>The L1 constraint set $\{|\beta_1| + |\beta_2| \le t\}$ is a diamond, while the L2
+                    constraint $\{\beta_1^2 + \beta_2^2 \le t\}$ is a circle. The diamond has sharp corners
+                    on the axes where one coefficient is zero, making it more likely that the RSS ellipsoid
+                    first touches a corner, producing a sparse solution.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import Lasso, LassoCV
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Standardize features (important for Lasso)
+scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s = scaler.transform(X_test)
+
+# Fit with cross-validation to find optimal alpha (lambda)
+model = LassoCV(cv=5, random_state=42)
+model.fit(X_train_s, y_train)
+
+# Predict
+y_pred = model.predict(X_test_s)
+
+# Evaluate
+print(f"Best alpha:      {model.alpha_:.4f}")
+print(f"Coefficients:    {model.coef_}")
+print(f"Intercept:       {model.intercept_:.4f}")
+print(f"Non-zero coefs:  {(model.coef_ != 0).sum()} / {len(model.coef_)}")
+print(f"R-squared:       {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:            {mean_squared_error(y_test, y_pred, squared=False):.4f}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def soft_threshold(z, gamma):
+    """Soft-thresholding operator S(z, gamma)."""
+    return np.sign(z) * np.maximum(np.abs(z) - gamma, 0)
+
+def lasso_fit(X, y, lam=1.0, max_iter=1000, tol=1e-6):
+    """Coordinate descent Lasso."""
+    n, p = X.shape
+    beta = np.zeros(p)
+    intercept = y.mean()
+    r = y - intercept  # residual
+
+    for iteration in range(max_iter):
+        beta_old = beta.copy()
+        for j in range(p):
+            # Partial residual (add back contribution of feature j)
+            r_j = r + X[:, j] * beta[j]
+            # Coordinate update with soft-thresholding
+            z_j = X[:, j].dot(r_j) / n
+            norm_j = (X[:, j] ** 2).sum() / n
+            beta[j] = soft_threshold(z_j, lam) / norm_j
+            # Update residual
+            r = r_j - X[:, j] * beta[j]
+
+        intercept = (y - X @ beta).mean()
+        r = y - X @ beta - intercept
+
+        if np.max(np.abs(beta - beta_old)) < tol:
+            break
+
+    return intercept, beta
+
+# Usage
+intercept, beta = lasso_fit(X_train, y_train, lam=0.1)
+y_pred = X_test @ beta + intercept
+r2 = 1 - np.sum((y_test - y_pred)**2) / np.sum((y_test - y_test.mean())**2)
+print(f"Non-zero features: {(beta != 0).sum()} / {len(beta)}")
+print(f"R-squared: {r2:.4f}")</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Tibshirani, R. (1996). "Regression Shrinkage and Selection via the Lasso." <em>Journal of the Royal Statistical Society, Series B</em>, 58(1), 267&ndash;288.</li>
+                    <li>Efron, B., Hastie, T., Johnstone, I. & Tibshirani, R. (2004). "Least Angle Regression." <em>Annals of Statistics</em>, 32(2), 407&ndash;499.</li>
+                    <li>Friedman, J., Hastie, T. & Tibshirani, R. (2010). "Regularization Paths for Generalized Linear Models via Coordinate Descent." <em>Journal of Statistical Software</em>, 33(1), 1&ndash;22.</li>
+                    <li>Hastie, Tibshirani & Friedman. <em>The Elements of Statistical Learning</em>, Chapter 3.4.2</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ols/" class="model-related__link">Ordinary Least Squares</a>
+                    <a href="../ridge/" class="model-related__link">Ridge Regression</a>
+                    <a href="../elastic-net/" class="model-related__link">Elastic Net</a>
+                    <a href="../polynomial/" class="model-related__link">Polynomial Regression</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+
+        // Draw OLS line (hidden initially, shown via toggle)
+        var showOLS = false;
+
+        // Draw initial Lasso fit line
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept);
+
+        // Stats display helper
+        var statsEl = document.getElementById('diagram-stats');
+        function updateStats(result, lambda) {
+            if (!statsEl) return;
+            var slopeLabel = result.slope === 0 ? '0 (zeroed out)' : String(result.slope);
+            statsEl.innerHTML =
+                'Lasso: y\u2009=\u2009' + slopeLabel + 'x + ' + result.intercept +
+                ' &nbsp;|&nbsp; &lambda;\u2009=\u2009' + lambda +
+                ' &nbsp;|&nbsp; R&sup2;\u2009=\u2009' + result.rSquared +
+                ' &nbsp;|&nbsp; RMSE\u2009=\u2009' + result.rmse +
+                ' &nbsp;|&nbsp; n\u2009=\u2009' + data.stats.n;
+        }
+        updateStats(data.computeLasso(data.params.lambda), data.params.lambda);
+
+        // Redraw function
+        function redraw(lambda) {
+            var result = data.computeLasso(lambda);
+            data.params.slope = result.slope;
+            data.params.intercept = result.intercept;
+            data.stats.rmse = result.rmse;
+            data.stats.rSquared = result.rSquared;
+
+            var g = MLZoo.diagram.getGroup();
+            var scales = MLZoo.diagram.getScales();
+            var xd = data.config.xDomain;
+
+            // Remove and redraw Lasso fit line (no animation for interactive feel)
+            g.selectAll('.fit-line').remove();
+            var x1 = xd[0], x2 = xd[1];
+            g.append('line')
+                .attr('class', 'fit-line')
+                .attr('x1', scales.x(x1))
+                .attr('y1', scales.y(result.slope * x1 + result.intercept))
+                .attr('x2', scales.x(x2))
+                .attr('y2', scales.y(result.slope * x2 + result.intercept))
+                .attr('stroke', data.config.accentColor)
+                .attr('stroke-width', 2.5)
+                .attr('opacity', 0.85);
+
+            // Redraw OLS line if visible
+            if (showOLS) {
+                g.selectAll('.ols-line').remove();
+                g.append('line')
+                    .attr('class', 'ols-line')
+                    .attr('x1', scales.x(xd[0]))
+                    .attr('y1', scales.y(data.ols.slope * xd[0] + data.ols.intercept))
+                    .attr('x2', scales.x(xd[1]))
+                    .attr('y2', scales.y(data.ols.slope * xd[1] + data.ols.intercept))
+                    .attr('stroke', '#3fb950')
+                    .attr('stroke-width', 2)
+                    .attr('stroke-dasharray', '6 4')
+                    .attr('opacity', 0.7);
+            }
+
+            // Update residuals if visible
+            if (showResiduals) {
+                d3.selectAll('.residual-line').remove();
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return result.slope * x + result.intercept;
+                });
+            }
+
+            updateStats(result, lambda);
+        }
+
+        // Lambda slider
+        var sliderInput = document.querySelector('#slider-lambda .model-slider__input');
+        var sliderValue = document.querySelector('#slider-lambda .model-slider__value');
+
+        sliderInput.addEventListener('input', function () {
+            var lambda = parseFloat(this.value);
+            sliderValue.textContent = lambda.toFixed(1);
+            redraw(lambda);
+        });
+
+        // Toggle residuals
+        var showResiduals = false;
+        document.getElementById('btn-toggle-residuals').addEventListener('click', function () {
+            showResiduals = !showResiduals;
+            this.textContent = showResiduals ? 'Hide Residuals' : 'Show Residuals';
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            } else {
+                d3.selectAll('.residual-line').remove();
+            }
+        });
+
+        // Toggle OLS line
+        document.getElementById('btn-toggle-ols').addEventListener('click', function () {
+            showOLS = !showOLS;
+            this.textContent = showOLS ? 'Hide OLS Line' : 'Show OLS Line';
+            if (showOLS) {
+                var xd = data.config.xDomain;
+                var g = MLZoo.diagram.getGroup();
+                var scales = MLZoo.diagram.getScales();
+                g.append('line')
+                    .attr('class', 'ols-line')
+                    .attr('x1', scales.x(xd[0]))
+                    .attr('y1', scales.y(data.ols.slope * xd[0] + data.ols.intercept))
+                    .attr('x2', scales.x(xd[1]))
+                    .attr('y2', scales.y(data.ols.slope * xd[1] + data.ols.intercept))
+                    .attr('stroke', '#3fb950')
+                    .attr('stroke-width', 2)
+                    .attr('stroke-dasharray', '6 4')
+                    .attr('opacity', 0.7);
+            } else {
+                d3.selectAll('.ols-line').remove();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

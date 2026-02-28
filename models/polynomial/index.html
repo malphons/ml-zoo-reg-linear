@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Regression — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Polynomial Regression with D3.js visualization showing bias-variance tradeoff.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Polynomial Regression</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(88,166,255,.15);color:#58a6ff">Linear</span>
+                <span class="model-hero__year">Est. 1805</span>
+            </div>
+            <p class="model-hero__desc">
+                Extends linear regression by fitting polynomial curves through feature transformation.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-true">Show True Curve</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Degree Slider -->
+        <div class="model-slider" id="slider-degree">
+            <span class="model-slider__label">Degree (p):</span>
+            <input type="range" class="model-slider__input" min="1" max="10" step="1" value="2">
+            <span class="model-slider__value">2</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    Polynomial regression fits a polynomial function of degree p to the data. Despite fitting
+                    nonlinear curves, it is still a <em>linear</em> model &mdash; linear in its parameters.
+                    The key idea is to transform the original feature x into polynomial features
+                    [x, x&sup2;, x&sup3;, &hellip;, x<sup>p</sup>] and then apply standard linear regression.
+                </p>
+
+                <h3>Bias-Variance Tradeoff</h3>
+                <p>
+                    Use the degree slider above to see this tradeoff in action:
+                </p>
+                <ul>
+                    <li><strong>Degree 1 (underfitting):</strong> A straight line cannot capture the quadratic pattern. High bias, low variance.</li>
+                    <li><strong>Degree 2&ndash;3 (good fit):</strong> Captures the true quadratic relationship without overfitting.</li>
+                    <li><strong>Degree 7+ (overfitting):</strong> The curve passes near every point but oscillates wildly between them. Low bias, high variance.</li>
+                </ul>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>The relationship between x and y is clearly nonlinear</li>
+                    <li>You have domain knowledge suggesting a polynomial relationship</li>
+                    <li>You need a simple extension of linear regression</li>
+                    <li>The degree is low (typically 2&ndash;4)</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Can fit nonlinear patterns with linear algebra</li>
+                            <li>Simple to implement and interpret at low degrees</li>
+                            <li>Closed-form solution via normal equations</li>
+                            <li>Well-understood statistical properties</li>
+                            <li>Easy integration with regularization</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Prone to overfitting at high degrees</li>
+                            <li>Extrapolates poorly &mdash; wild behavior outside training range</li>
+                            <li>Feature explosion: p features become O(p<sup>d</sup>) monomials</li>
+                            <li>Numerical instability with high-degree Vandermonde matrices</li>
+                            <li>Requires choosing the degree hyperparameter</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    Polynomial regression is a special case of multiple linear regression where the additional
+                    features are powers of the original feature. The process is:
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Feature transformation:</strong> Given input $x$, create the feature vector
+                        $\phi(x) = [1, x, x^2, \ldots, x^p]$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Vandermonde matrix:</strong> Stack all transformed feature vectors into the
+                        design matrix $V$ where $V_{ij} = x_i^j$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Fit via OLS:</strong> Solve the normal equations
+                        $\hat{\beta} = (V^TV)^{-1}V^Ty$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Predict:</strong> For new input $x^*$, compute
+                        $\hat{y} = \beta_0 + \beta_1 x^* + \beta_2 (x^*)^2 + \cdots + \beta_p (x^*)^p$
+                    </li>
+                </ol>
+                <p>
+                    The key insight is that while the model is nonlinear in $x$, it remains <strong>linear in
+                    the parameters</strong> $\beta$. This means all the OLS theory (closed-form solution,
+                    unbiasedness, efficiency) still applies after the feature transformation.
+                </p>
+                <p>
+                    At high degrees, the Vandermonde matrix becomes ill-conditioned, leading to numerical
+                    instability and overfitting. In practice, use cross-validation to select the degree,
+                    and consider regularization (Ridge, Lasso) to control complexity.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Polynomial Model</div>
+                    <p>$$y = \beta_0 + \beta_1 x + \beta_2 x^2 + \cdots + \beta_p x^p + \varepsilon$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Feature Transformation</div>
+                    <p>$$\phi(x) = \begin{bmatrix} 1 \\ x \\ x^2 \\ \vdots \\ x^p \end{bmatrix}, \quad y = \phi(x)^T\beta + \varepsilon$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Vandermonde Matrix</div>
+                    <p>$$V = \begin{bmatrix} 1 & x_1 & x_1^2 & \cdots & x_1^p \\ 1 & x_2 & x_2^2 & \cdots & x_2^p \\ \vdots & \vdots & \vdots & \ddots & \vdots \\ 1 & x_n & x_n^2 & \cdots & x_n^p \end{bmatrix}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Solution via Normal Equations</div>
+                    <p>$$\hat{\beta} = (V^TV)^{-1}V^Ty$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Bias-Variance Decomposition</div>
+                    <p>$$\text{MSE} = \text{Bias}^2 + \text{Variance} + \text{Irreducible Noise}$$</p>
+                    <p>As degree increases: bias decreases but variance increases. The optimal degree balances both.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.preprocessing import PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.model_selection import cross_val_score
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Create polynomial regression pipeline
+degree = 3
+model = make_pipeline(
+    PolynomialFeatures(degree=degree, include_bias=False),
+    LinearRegression()
+)
+model.fit(X_train, y_train)
+
+# Predict
+y_pred = model.predict(X_test)
+
+# Evaluate
+print(f"Degree: {degree}")
+print(f"R-squared: {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:      {mean_squared_error(y_test, y_pred, squared=False):.4f}")
+
+# Cross-validation to choose degree
+for d in range(1, 11):
+    pipe = make_pipeline(PolynomialFeatures(d, include_bias=False), LinearRegression())
+    scores = cross_val_score(pipe, X, y, cv=5, scoring='neg_mean_squared_error')
+    rmse = (-scores.mean()) ** 0.5
+    print(f"Degree {d:2d}: CV RMSE = {rmse:.4f}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def poly_fit(x, y, degree):
+    """Fit polynomial using Vandermonde matrix."""
+    # Build Vandermonde matrix
+    V = np.vander(x, N=degree + 1, increasing=True)
+
+    # Solve normal equations: beta = (V'V)^{-1} V'y
+    beta = np.linalg.lstsq(V, y, rcond=None)[0]
+    return beta
+
+def poly_predict(x, beta):
+    """Evaluate polynomial at x values."""
+    degree = len(beta) - 1
+    V = np.vander(x, N=degree + 1, increasing=True)
+    return V @ beta
+
+# Usage
+x = X_train.ravel()
+beta = poly_fit(x, y_train, degree=3)
+y_pred = poly_predict(X_test.ravel(), beta)
+
+# Print equation
+terms = [f"{beta[i]:.4f}*x^{i}" for i in range(len(beta))]
+print("y = " + " + ".join(terms))</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Legendre, A. M. (1805). <em>Nouvelles m&eacute;thodes pour la d&eacute;termination des orbites des com&egrave;tes</em></li>
+                    <li>Hastie, Tibshirani &amp; Friedman. <em>The Elements of Statistical Learning</em>, Chapter 3.2</li>
+                    <li>Bishop, C. M. <em>Pattern Recognition and Machine Learning</em>, Chapter 1.1 (polynomial curve fitting example)</li>
+                    <li>Vandermonde, A.-T. (1771). <em>M&eacute;moire sur la r&eacute;solution des &eacute;quations</em></li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ols/" class="model-related__link">OLS Regression</a>
+                    <a href="../ridge/" class="model-related__link">Ridge Regression</a>
+                    <a href="../lasso/" class="model-related__link">Lasso Regression</a>
+                    <a href="../elastic-net/" class="model-related__link">Elastic Net</a>
+                    <a href="../bayesian-linear/" class="model-related__link">Bayesian Linear</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+
+        // Draw initial curve (degree 2)
+        var currentDeg = data.params.degree;
+        MLZoo.diagram.drawCurve(data.fits[currentDeg].curvePoints);
+
+        // Stats display
+        var statsEl = document.getElementById('diagram-stats');
+        function updateStats(deg) {
+            if (!statsEl) return;
+            var fit = data.fits[deg];
+            var eqParts = [];
+            for (var c = 0; c < fit.coefficients.length; c++) {
+                var coef = fit.coefficients[c];
+                if (c === 0) {
+                    eqParts.push(coef.toFixed(2));
+                } else if (c === 1) {
+                    eqParts.push((coef >= 0 ? ' + ' : ' - ') + Math.abs(coef).toFixed(2) + 'x');
+                } else {
+                    eqParts.push((coef >= 0 ? ' + ' : ' - ') + Math.abs(coef).toFixed(4) + 'x<sup>' + c + '</sup>');
+                }
+            }
+            var fitLabel = '';
+            if (deg <= 1) fitLabel = ' <span style="color:#f0883e">(underfitting)</span>';
+            else if (deg >= 7) fitLabel = ' <span style="color:#f85149">(overfitting)</span>';
+            else if (deg >= 2 && deg <= 3) fitLabel = ' <span style="color:#3fb950">(good fit)</span>';
+
+            statsEl.innerHTML =
+                'Degree ' + deg + fitLabel +
+                ' &nbsp;|&nbsp; R&sup2; = ' + fit.rSquared +
+                ' &nbsp;|&nbsp; RMSE = ' + fit.rmse +
+                ' &nbsp;|&nbsp; Params = ' + fit.numParams;
+        }
+        updateStats(currentDeg);
+
+        // Degree slider
+        var degreeSlider = document.querySelector('#slider-degree .model-slider__input');
+        var degreeValue  = document.querySelector('#slider-degree .model-slider__value');
+
+        degreeSlider.addEventListener('input', function () {
+            currentDeg = parseInt(this.value, 10);
+            degreeValue.textContent = currentDeg;
+            data.params.degree = currentDeg;
+
+            MLZoo.diagram.clear();
+            MLZoo.diagram.drawPoints(data.points);
+
+            var fit = data.fits[currentDeg];
+            if (fit) {
+                MLZoo.diagram.drawCurve(fit.curvePoints);
+            }
+
+            // Re-draw true curve if toggled on
+            if (showTrue) drawTrueCurve();
+
+            updateStats(currentDeg);
+        });
+
+        // Toggle true curve
+        var showTrue = false;
+
+        function drawTrueCurve() {
+            var grp = MLZoo.diagram.getGroup();
+            var scales = MLZoo.diagram.getScales();
+            var xd = data.config.xDomain;
+            var truePoints = [];
+            for (var i = 0; i <= 200; i++) {
+                var tx = xd[0] + (i / 200) * (xd[1] - xd[0]);
+                var ty = 0.5 * tx * tx - 2 * tx + 3;
+                truePoints.push({ x: tx, y: ty });
+            }
+            var lineGen = d3.line()
+                .x(function (d) { return scales.x(d.x); })
+                .y(function (d) { return scales.y(d.y); })
+                .curve(d3.curveBasis);
+
+            grp.append('path')
+                .attr('class', 'true-curve')
+                .attr('d', lineGen(truePoints))
+                .attr('fill', 'none')
+                .attr('stroke', '#3fb950')
+                .attr('stroke-width', 2)
+                .attr('stroke-dasharray', '6 4')
+                .attr('opacity', 0.7);
+        }
+
+        document.getElementById('btn-toggle-true').addEventListener('click', function () {
+            showTrue = !showTrue;
+            this.textContent = showTrue ? 'Hide True Curve' : 'Show True Curve';
+            if (showTrue) {
+                drawTrueCurve();
+            } else {
+                d3.selectAll('.true-curve').remove();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

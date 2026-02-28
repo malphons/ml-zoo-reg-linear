@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ordinary Least Squares (OLS) — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Ordinary Least Squares regression with D3.js visualization.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Ordinary Least Squares</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(88,166,255,.15);color:#58a6ff">Linear</span>
+                <span class="model-hero__year">Est. 1805</span>
+            </div>
+            <p class="model-hero__desc">
+                The foundational linear regression method that finds the best-fit line by minimizing
+                the sum of squared residuals between predicted and observed values.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-residuals">Show Residuals</button>
+                <button class="model-diagram__btn" id="btn-toggle-true">Show True Line</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="model-slider" style="display:none" id="slider-noise">
+            <span class="model-slider__label">Noise level:</span>
+            <input type="range" class="model-slider__input" min="0" max="8" step="0.5" value="4">
+            <span class="model-slider__value">4.0</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    Ordinary Least Squares (OLS) is the most fundamental regression technique.
+                    Given a set of data points, OLS finds the linear function that minimizes the
+                    total squared distance between each observed value and its predicted value on the line.
+                    It has a closed-form solution, making it fast and analytically tractable.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>The relationship between features and target is approximately linear</li>
+                    <li>You need a simple, interpretable baseline model</li>
+                    <li>The number of features is small relative to the number of samples</li>
+                    <li>You need coefficient estimates for inference (understanding feature effects)</li>
+                </ul>
+
+                <h3>Key Assumptions</h3>
+                <ul>
+                    <li><strong>Linearity</strong> &mdash; the true relationship is linear in parameters</li>
+                    <li><strong>Independence</strong> &mdash; observations are independent of each other</li>
+                    <li><strong>Homoscedasticity</strong> &mdash; constant variance of residuals</li>
+                    <li><strong>Normality</strong> &mdash; residuals are normally distributed (for inference)</li>
+                    <li><strong>No multicollinearity</strong> &mdash; features are not perfectly correlated</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Closed-form solution &mdash; fast to compute</li>
+                            <li>Highly interpretable coefficients</li>
+                            <li>Well-understood statistical properties</li>
+                            <li>Best Linear Unbiased Estimator (BLUE) under Gauss-Markov conditions</li>
+                            <li>No hyperparameters to tune</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Cannot capture nonlinear relationships</li>
+                            <li>Sensitive to outliers</li>
+                            <li>Prone to overfitting with many features (no regularization)</li>
+                            <li>Fails with multicollinear features (singular matrix)</li>
+                            <li>Assumes constant variance of errors</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    OLS finds the line (or hyperplane) that minimizes the sum of squared differences
+                    between observed values and predictions. The algorithm:
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Model:</strong> Assume $y = X\beta + \varepsilon$ where $\varepsilon \sim \mathcal{N}(0, \sigma^2 I)$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Objective:</strong> Minimize the residual sum of squares:
+                        $\text{RSS}(\beta) = \sum_{i=1}^n (y_i - x_i^T\beta)^2 = \|y - X\beta\|_2^2$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Solve:</strong> Take the derivative, set to zero. This yields the
+                        <em>normal equations</em>: $X^TX\hat{\beta} = X^Ty$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Solution:</strong> $\hat{\beta} = (X^TX)^{-1}X^Ty$
+                    </li>
+                </ol>
+                <p>
+                    The residuals $e_i = y_i - \hat{y}_i$ shown as dashed lines in the diagram above
+                    represent the errors that OLS minimizes (in a squared sense). Toggle "Show Residuals"
+                    in the diagram to visualize them.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Model</div>
+                    <p>$$y = X\beta + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, \sigma^2 I)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Loss Function (Residual Sum of Squares)</div>
+                    <p>$$\text{RSS}(\beta) = (y - X\beta)^T(y - X\beta) = \sum_{i=1}^n (y_i - x_i^T\beta)^2$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Normal Equations</div>
+                    <p>$$X^TX\hat{\beta} = X^Ty$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Closed-Form Solution</div>
+                    <p>$$\hat{\beta} = (X^TX)^{-1}X^Ty$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Coefficient of Determination</div>
+                    <p>$$R^2 = 1 - \frac{\text{RSS}}{\text{TSS}} = 1 - \frac{\sum(y_i - \hat{y}_i)^2}{\sum(y_i - \bar{y})^2}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Gauss-Markov Theorem</div>
+                    <p>Under the assumptions of linearity, independence, homoscedasticity, and
+                    no perfect multicollinearity, OLS is the <strong>Best Linear Unbiased Estimator</strong> (BLUE) &mdash;
+                    it has the smallest variance among all linear unbiased estimators.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Fit model
+model = LinearRegression()
+model.fit(X_train, y_train)
+
+# Predict
+y_pred = model.predict(X_test)
+
+# Evaluate
+print(f"Coefficients: {model.coef_}")
+print(f"Intercept:    {model.intercept_:.4f}")
+print(f"R-squared:    {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:         {mean_squared_error(y_test, y_pred, squared=False):.4f}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def ols_fit(X, y):
+    """Closed-form OLS: beta = (X'X)^{-1} X'y"""
+    # Add intercept column
+    ones = np.ones((X.shape[0], 1))
+    X_aug = np.hstack([ones, X])
+
+    # Normal equation
+    beta = np.linalg.inv(X_aug.T @ X_aug) @ X_aug.T @ y
+    return beta  # beta[0] = intercept, beta[1:] = coefficients
+
+def ols_predict(X, beta):
+    ones = np.ones((X.shape[0], 1))
+    X_aug = np.hstack([ones, X])
+    return X_aug @ beta
+
+# Usage
+beta = ols_fit(X_train, y_train)
+y_pred = ols_predict(X_test, beta)
+r2 = 1 - np.sum((y_test - y_pred)**2) / np.sum((y_test - y_test.mean())**2)
+print(f"R-squared: {r2:.4f}")</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Legendre, A. M. (1805). <em>Nouvelles m&eacute;thodes pour la d&eacute;termination des orbites des com&egrave;tes</em></li>
+                    <li>Gauss, C. F. (1809). <em>Theoria motus corporum coelestium</em></li>
+                    <li>Hastie, Tibshirani & Friedman. <em>The Elements of Statistical Learning</em>, Chapter 3.2</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ridge/" class="model-related__link">Ridge Regression</a>
+                    <a href="../lasso/" class="model-related__link">Lasso Regression</a>
+                    <a href="../polynomial/" class="model-related__link">Polynomial Regression</a>
+                    <a href="../elastic-net/" class="model-related__link">Elastic Net</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept);
+
+        // Stats display
+        var statsEl = document.getElementById('diagram-stats');
+        if (statsEl) {
+            statsEl.innerHTML =
+                'Fitted: y = ' + data.params.slope + 'x + ' + data.params.intercept +
+                ' &nbsp;|&nbsp; R&sup2; = ' + data.stats.rSquared +
+                ' &nbsp;|&nbsp; RMSE = ' + data.stats.rmse +
+                ' &nbsp;|&nbsp; n = ' + data.stats.n;
+        }
+
+        // Toggle residuals
+        var showResiduals = false;
+        document.getElementById('btn-toggle-residuals').addEventListener('click', function () {
+            showResiduals = !showResiduals;
+            this.textContent = showResiduals ? 'Hide Residuals' : 'Show Residuals';
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            } else {
+                d3.selectAll('.residual-line').remove();
+            }
+        });
+
+        // Toggle true line
+        var showTrue = false;
+        document.getElementById('btn-toggle-true').addEventListener('click', function () {
+            showTrue = !showTrue;
+            this.textContent = showTrue ? 'Hide True Line' : 'Show True Line';
+            if (showTrue) {
+                var xd = data.config.xDomain;
+                var g = MLZoo.diagram.getGroup();
+                var scales = MLZoo.diagram.getScales();
+                g.append('line')
+                    .attr('class', 'true-line')
+                    .attr('x1', scales.x(xd[0]))
+                    .attr('y1', scales.y(data.stats.trueSlope * xd[0] + data.stats.trueIntercept))
+                    .attr('x2', scales.x(xd[1]))
+                    .attr('y2', scales.y(data.stats.trueSlope * xd[1] + data.stats.trueIntercept))
+                    .attr('stroke', '#3fb950')
+                    .attr('stroke-width', 2)
+                    .attr('stroke-dasharray', '6 4')
+                    .attr('opacity', 0.7);
+            } else {
+                d3.selectAll('.true-line').remove();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

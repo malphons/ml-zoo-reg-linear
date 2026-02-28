@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ridge Regression — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Ridge Regression (L2 regularization) with D3.js visualization and lambda slider.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Ridge Regression</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(88,166,255,.15);color:#58a6ff">Linear</span>
+                <span class="model-hero__year">Est. 1970</span>
+            </div>
+            <p class="model-hero__desc">
+                Linear regression with L2 regularization that shrinks coefficients toward zero
+                to prevent overfitting.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-residuals">Show Residuals</button>
+                <button class="model-diagram__btn" id="btn-toggle-ols">Show OLS Line</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Lambda Slider -->
+        <div class="model-slider" id="slider-lambda">
+            <span class="model-slider__label">&lambda; (lambda):</span>
+            <input type="range" class="model-slider__input" min="0" max="100" step="0.5" value="1">
+            <span class="model-slider__value">1.0</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    Ridge Regression (also called Tikhonov regularization) extends Ordinary Least Squares
+                    by adding an L2 penalty term to the loss function. This penalty shrinks all coefficients
+                    toward zero (but never exactly to zero), which reduces model variance at the cost of
+                    introducing a small amount of bias. The trade-off is controlled by the hyperparameter
+                    $\lambda$: when $\lambda = 0$, Ridge reduces to OLS; as $\lambda \to \infty$, all
+                    coefficients approach zero.
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>Multicollinearity is present among features</li>
+                    <li>You have more features than observations (p &gt; n problems)</li>
+                    <li>OLS is overfitting and you need to reduce variance</li>
+                    <li>You want to keep all features but shrink their effects</li>
+                    <li>Features are highly correlated and OLS coefficients are unstable</li>
+                </ul>
+
+                <h3>Key Assumptions</h3>
+                <ul>
+                    <li><strong>Linearity</strong> &mdash; the true relationship is linear in parameters</li>
+                    <li><strong>Independence</strong> &mdash; observations are independent of each other</li>
+                    <li><strong>No perfect multicollinearity required</strong> &mdash; Ridge handles multicollinearity gracefully</li>
+                    <li><strong>Appropriate $\lambda$</strong> &mdash; the regularization strength must be chosen via cross-validation</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Handles multicollinearity effectively</li>
+                            <li>Closed-form solution &mdash; fast to compute</li>
+                            <li>Reduces overfitting by shrinking large coefficients</li>
+                            <li>Numerically stable even when X'X is near-singular</li>
+                            <li>Works when p &gt; n (more features than samples)</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Does not perform feature selection (keeps all features)</li>
+                            <li>Requires tuning $\lambda$ via cross-validation</li>
+                            <li>Coefficients are biased (by design)</li>
+                            <li>Less interpretable than OLS due to shrinkage</li>
+                            <li>Assumes all features are roughly on the same scale (standardize first)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    Ridge regression modifies the OLS objective by adding a squared L2 penalty on the
+                    coefficients. This has several equivalent geometric and probabilistic interpretations:
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Penalized objective:</strong> Instead of just minimizing RSS, we minimize
+                        $\text{RSS}(\beta) + \lambda \|\beta\|_2^2$. The extra term penalizes large coefficients.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Constrained optimization:</strong> Equivalently, minimize RSS subject to the
+                        constraint $\|\beta\|_2^2 \le t$ for some budget $t$. Geometrically, the OLS solution
+                        is projected onto an L2 ball (a circle in 2D, a sphere in 3D).
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Bayesian interpretation:</strong> Ridge is the MAP estimate under a Gaussian
+                        prior on the coefficients: $\beta \sim \mathcal{N}(0, \frac{\sigma^2}{\lambda} I)$.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Solve:</strong> Take the derivative, set to zero. The modified normal equations
+                        become $(X^TX + \lambda I)\hat{\beta}_{\text{ridge}} = X^Ty$.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Solution:</strong> $\hat{\beta}_{\text{ridge}} = (X^TX + \lambda I)^{-1}X^Ty$.
+                        Adding $\lambda I$ ensures the matrix is always invertible.
+                    </li>
+                </ol>
+                <p>
+                    Use the $\lambda$ slider above the tabs to interactively see how increasing regularization
+                    shrinks the fitted line toward a flatter slope. Toggle "Show OLS Line" to compare
+                    Ridge with the unregularized OLS fit.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Ridge Loss Function</div>
+                    <p>$$\mathcal{L}_{\text{ridge}}(\beta) = \|y - X\beta\|_2^2 + \lambda \|\beta\|_2^2 = \sum_{i=1}^n (y_i - x_i^T\beta)^2 + \lambda \sum_{j=1}^p \beta_j^2$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Ridge Normal Equations</div>
+                    <p>$$(X^TX + \lambda I)\hat{\beta}_{\text{ridge}} = X^Ty$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Closed-Form Solution</div>
+                    <p>$$\hat{\beta}_{\text{ridge}} = (X^TX + \lambda I)^{-1}X^Ty$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">SVD Form</div>
+                    <p>If $X = UDV^T$, then: $$\hat{\beta}_{\text{ridge}} = \sum_{j=1}^p \frac{d_j^2}{d_j^2 + \lambda} \cdot \frac{u_j^T y}{d_j} \, v_j$$</p>
+                    <p>Each singular value's contribution is shrunk by the factor $\frac{d_j^2}{d_j^2 + \lambda}$, which
+                    attenuates directions with small singular values (the most "uncertain" directions) the most.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Effective Degrees of Freedom</div>
+                    <p>$$\text{df}(\lambda) = \text{tr}\!\big[X(X^TX + \lambda I)^{-1}X^T\big] = \sum_{j=1}^p \frac{d_j^2}{d_j^2 + \lambda}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Bias-Variance Trade-off</div>
+                    <p>As $\lambda$ increases: bias increases, variance decreases. The optimal $\lambda$ balances
+                    both to minimize total prediction error (MSE). This is typically found via cross-validation.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import Ridge, RidgeCV
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Standardize features (important for Ridge)
+scaler = StandardScaler()
+X_train_s = scaler.fit_transform(X_train)
+X_test_s = scaler.transform(X_test)
+
+# Fit with cross-validation to find optimal alpha (lambda)
+alphas = [0.01, 0.1, 1.0, 10.0, 100.0]
+model = RidgeCV(alphas=alphas, cv=5)
+model.fit(X_train_s, y_train)
+
+# Predict
+y_pred = model.predict(X_test_s)
+
+# Evaluate
+print(f"Best alpha:   {model.alpha_:.4f}")
+print(f"Coefficients: {model.coef_}")
+print(f"Intercept:    {model.intercept_:.4f}")
+print(f"R-squared:    {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:         {mean_squared_error(y_test, y_pred, squared=False):.4f}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def ridge_fit(X, y, lam=1.0):
+    """Ridge: beta = (X'X + lambda*I)^{-1} X'y"""
+    # Add intercept column
+    ones = np.ones((X.shape[0], 1))
+    X_aug = np.hstack([ones, X])
+
+    # Ridge normal equation (don't penalize intercept)
+    p = X_aug.shape[1]
+    penalty = lam * np.eye(p)
+    penalty[0, 0] = 0  # no penalty on intercept
+
+    beta = np.linalg.solve(X_aug.T @ X_aug + penalty, X_aug.T @ y)
+    return beta  # beta[0] = intercept, beta[1:] = coefficients
+
+def ridge_predict(X, beta):
+    ones = np.ones((X.shape[0], 1))
+    X_aug = np.hstack([ones, X])
+    return X_aug @ beta
+
+# Usage
+beta = ridge_fit(X_train, y_train, lam=1.0)
+y_pred = ridge_predict(X_test, beta)
+r2 = 1 - np.sum((y_test - y_pred)**2) / np.sum((y_test - y_test.mean())**2)
+print(f"R-squared: {r2:.4f}")</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Hoerl, A. E. & Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for Nonorthogonal Problems." <em>Technometrics</em>, 12(1), 55&ndash;67.</li>
+                    <li>Hoerl, A. E. & Kennard, R. W. (1970). "Ridge Regression: Applications to Nonorthogonal Problems." <em>Technometrics</em>, 12(1), 69&ndash;82.</li>
+                    <li>Tikhonov, A. N. (1963). "Solution of Incorrectly Formulated Problems and the Regularization Method." <em>Soviet Mathematics Doklady</em>, 4, 1035&ndash;1038.</li>
+                    <li>Hastie, Tibshirani & Friedman. <em>The Elements of Statistical Learning</em>, Chapter 3.4.1</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ols/" class="model-related__link">Ordinary Least Squares</a>
+                    <a href="../lasso/" class="model-related__link">Lasso Regression</a>
+                    <a href="../elastic-net/" class="model-related__link">Elastic Net</a>
+                    <a href="../bayesian-linear/" class="model-related__link">Bayesian Linear Regression</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+
+        // Draw OLS line (hidden initially, shown via toggle)
+        var showOLS = false;
+
+        // Draw initial Ridge fit line
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept);
+
+        // Stats display helper
+        var statsEl = document.getElementById('diagram-stats');
+        function updateStats(result, lambda) {
+            if (!statsEl) return;
+            statsEl.innerHTML =
+                'Ridge: y\u2009=\u2009' + result.slope + 'x + ' + result.intercept +
+                ' &nbsp;|&nbsp; &lambda;\u2009=\u2009' + lambda +
+                ' &nbsp;|&nbsp; R&sup2;\u2009=\u2009' + result.rSquared +
+                ' &nbsp;|&nbsp; RMSE\u2009=\u2009' + result.rmse +
+                ' &nbsp;|&nbsp; n\u2009=\u2009' + data.stats.n;
+        }
+        updateStats(data.computeRidge(data.params.lambda), data.params.lambda);
+
+        // Redraw function
+        function redraw(lambda) {
+            var result = data.computeRidge(lambda);
+            data.params.slope = result.slope;
+            data.params.intercept = result.intercept;
+            data.stats.rmse = result.rmse;
+            data.stats.rSquared = result.rSquared;
+
+            var g = MLZoo.diagram.getGroup();
+            var scales = MLZoo.diagram.getScales();
+            var xd = data.config.xDomain;
+
+            // Remove and redraw Ridge fit line (no animation for interactive feel)
+            g.selectAll('.fit-line').remove();
+            var x1 = xd[0], x2 = xd[1];
+            g.append('line')
+                .attr('class', 'fit-line')
+                .attr('x1', scales.x(x1))
+                .attr('y1', scales.y(result.slope * x1 + result.intercept))
+                .attr('x2', scales.x(x2))
+                .attr('y2', scales.y(result.slope * x2 + result.intercept))
+                .attr('stroke', data.config.accentColor)
+                .attr('stroke-width', 2.5)
+                .attr('opacity', 0.85);
+
+            // Redraw OLS line if visible
+            if (showOLS) {
+                g.selectAll('.ols-line').remove();
+                g.append('line')
+                    .attr('class', 'ols-line')
+                    .attr('x1', scales.x(xd[0]))
+                    .attr('y1', scales.y(data.ols.slope * xd[0] + data.ols.intercept))
+                    .attr('x2', scales.x(xd[1]))
+                    .attr('y2', scales.y(data.ols.slope * xd[1] + data.ols.intercept))
+                    .attr('stroke', '#3fb950')
+                    .attr('stroke-width', 2)
+                    .attr('stroke-dasharray', '6 4')
+                    .attr('opacity', 0.7);
+            }
+
+            // Update residuals if visible
+            if (showResiduals) {
+                d3.selectAll('.residual-line').remove();
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return result.slope * x + result.intercept;
+                });
+            }
+
+            updateStats(result, lambda);
+        }
+
+        // Lambda slider
+        var sliderInput = document.querySelector('#slider-lambda .model-slider__input');
+        var sliderValue = document.querySelector('#slider-lambda .model-slider__value');
+
+        sliderInput.addEventListener('input', function () {
+            var lambda = parseFloat(this.value);
+            sliderValue.textContent = lambda.toFixed(1);
+            redraw(lambda);
+        });
+
+        // Toggle residuals
+        var showResiduals = false;
+        document.getElementById('btn-toggle-residuals').addEventListener('click', function () {
+            showResiduals = !showResiduals;
+            this.textContent = showResiduals ? 'Hide Residuals' : 'Show Residuals';
+            if (showResiduals) {
+                MLZoo.diagram.drawResiduals(data.points, function (x) {
+                    return data.params.slope * x + data.params.intercept;
+                });
+            } else {
+                d3.selectAll('.residual-line').remove();
+            }
+        });
+
+        // Toggle OLS line
+        document.getElementById('btn-toggle-ols').addEventListener('click', function () {
+            showOLS = !showOLS;
+            this.textContent = showOLS ? 'Hide OLS Line' : 'Show OLS Line';
+            if (showOLS) {
+                var xd = data.config.xDomain;
+                var g = MLZoo.diagram.getGroup();
+                var scales = MLZoo.diagram.getScales();
+                g.append('line')
+                    .attr('class', 'ols-line')
+                    .attr('x1', scales.x(xd[0]))
+                    .attr('y1', scales.y(data.ols.slope * xd[0] + data.ols.intercept))
+                    .attr('x2', scales.x(xd[1]))
+                    .attr('y2', scales.y(data.ols.slope * xd[1] + data.ols.intercept))
+                    .attr('stroke', '#3fb950')
+                    .attr('stroke-width', 2)
+                    .attr('stroke-dasharray', '6 4')
+                    .attr('opacity', 0.7);
+            } else {
+                d3.selectAll('.ols-line').remove();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

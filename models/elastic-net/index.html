@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elastic Net — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Elastic Net regression with D3.js visualization, combining L1 and L2 penalties.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Elastic Net</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(88,166,255,.15);color:#58a6ff">Linear</span>
+                <span class="model-hero__year">Est. 2005</span>
+            </div>
+            <p class="model-hero__desc">
+                Combines L1 and L2 penalties, balancing feature selection with coefficient shrinkage.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn" id="btn-toggle-ols">Show OLS Line</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="model-slider" id="slider-lambda">
+            <span class="model-slider__label">Lambda (&lambda;):</span>
+            <input type="range" class="model-slider__input" min="0" max="100" step="0.5" value="1">
+            <span class="model-slider__value">1.0</span>
+        </div>
+        <div class="model-slider" id="slider-alpha">
+            <span class="model-slider__label">Alpha (&alpha;):</span>
+            <input type="range" class="model-slider__input" min="0" max="1" step="0.01" value="0.5">
+            <span class="model-slider__value">0.50</span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    Elastic Net is a regularized regression method that linearly combines the L1 (Lasso) and L2 (Ridge)
+                    penalties. It was introduced by Zou and Hastie in 2005 to overcome limitations of Lasso when
+                    there are groups of correlated features. By tuning the mixing parameter &alpha;, you can
+                    interpolate between pure Ridge (&alpha; = 0) and pure Lasso (&alpha; = 1).
+                </p>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>When you have more features than samples (p &gt; n)</li>
+                    <li>When there are groups of correlated features that should be selected together</li>
+                    <li>When you want both feature selection (L1) and coefficient shrinkage (L2)</li>
+                    <li>When Lasso selects at most n features in the p &gt; n case and you need more</li>
+                </ul>
+
+                <h3>Elastic Net vs Ridge vs Lasso</h3>
+                <ul>
+                    <li><strong>&alpha; = 0 (Ridge):</strong> Shrinks all coefficients but never zeros them out. Good when all features are relevant.</li>
+                    <li><strong>&alpha; = 1 (Lasso):</strong> Can zero out coefficients for feature selection. Struggles with correlated groups.</li>
+                    <li><strong>0 &lt; &alpha; &lt; 1 (Elastic Net):</strong> Best of both worlds &mdash; selects groups of correlated variables together while still performing feature selection.</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Handles correlated features via grouping effect</li>
+                            <li>Performs feature selection (like Lasso)</li>
+                            <li>Stable when p &gt; n</li>
+                            <li>Subsumes Ridge and Lasso as special cases</li>
+                            <li>Convex objective &mdash; guaranteed global optimum</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Two hyperparameters to tune (&lambda; and &alpha;)</li>
+                            <li>Slower than Ridge (no closed-form for general case)</li>
+                            <li>Coefficients are biased (like all regularized methods)</li>
+                            <li>Still limited to linear relationships</li>
+                            <li>Selection stability depends on cross-validation</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    Elastic Net adds a combined penalty to the OLS objective. The parameter &alpha; controls the
+                    mix between L1 (Lasso) and L2 (Ridge) regularization:
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Objective:</strong> Minimize
+                        $\frac{1}{2n}\|y - X\beta\|_2^2 + \lambda\bigl(\alpha\|\beta\|_1 + \frac{1-\alpha}{2}\|\beta\|_2^2\bigr)$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>When &alpha; = 0:</strong> The L1 term vanishes and we get pure Ridge regression.
+                        All coefficients shrink toward zero but none are exactly zero.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>When &alpha; = 1:</strong> The L2 term vanishes and we get pure Lasso.
+                        Some coefficients are driven exactly to zero (feature selection).
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Solution:</strong> Solved via coordinate descent &mdash; iteratively update each
+                        coefficient using soft-thresholding while holding others fixed.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Grouping effect:</strong> Correlated features tend to get similar coefficients,
+                        unlike Lasso which arbitrarily picks one from a correlated group.
+                    </li>
+                </ol>
+                <p>
+                    Use the sliders above to see how &lambda; (overall penalty strength) and &alpha; (L1/L2 mix)
+                    affect the fitted line. At &lambda; = 0, you recover OLS regardless of &alpha;.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Elastic Net Objective</div>
+                    <p>$$\mathcal{L}(\beta) = \|y - X\beta\|_2^2 + \lambda\bigl(\alpha\|\beta\|_1 + (1 - \alpha)\|\beta\|_2^2\bigr)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Coordinate Descent Update (single feature j)</div>
+                    <p>$$\hat{\beta}_j = \frac{S\bigl(\sum_{i}x_{ij}(y_i - \tilde{y}_i^{(j)}),\; \lambda\alpha\bigr)}{\sum_{i}x_{ij}^2 + \lambda(1-\alpha)}$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Soft-Thresholding Operator</div>
+                    <p>$$S(z, \gamma) = \text{sign}(z)\max(|z| - \gamma, 0)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Special Cases</div>
+                    <p>$$\alpha = 0 \implies \text{Ridge:} \quad \mathcal{L} = \|y - X\beta\|_2^2 + \lambda\|\beta\|_2^2$$</p>
+                    <p>$$\alpha = 1 \implies \text{Lasso:} \quad \mathcal{L} = \|y - X\beta\|_2^2 + \lambda\|\beta\|_1$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Grouping Effect</div>
+                    <p>For correlated features $x_j$ and $x_k$ with $\rho = \text{corr}(x_j, x_k) \to 1$:</p>
+                    <p>$$|\hat{\beta}_j - \hat{\beta}_k| \le \frac{1}{\lambda(1-\alpha)}\|y\|_1\sqrt{2(1-\rho)}$$</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import ElasticNet
+from sklearn.model_selection import train_test_split, GridSearchCV
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Split data
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+
+# Fit Elastic Net
+model = ElasticNet(alpha=1.0, l1_ratio=0.5)
+model.fit(X_train, y_train)
+
+# Predict
+y_pred = model.predict(X_test)
+
+# Evaluate
+print(f"Coefficients: {model.coef_}")
+print(f"Intercept:    {model.intercept_:.4f}")
+print(f"R-squared:    {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:         {mean_squared_error(y_test, y_pred, squared=False):.4f}")
+
+# Hyperparameter tuning
+param_grid = {
+    'alpha': [0.01, 0.1, 1.0, 10.0],
+    'l1_ratio': [0.1, 0.3, 0.5, 0.7, 0.9]
+}
+grid = GridSearchCV(ElasticNet(), param_grid, cv=5, scoring='r2')
+grid.fit(X_train, y_train)
+print(f"Best params: {grid.best_params_}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def soft_threshold(z, gamma):
+    """Soft-thresholding operator."""
+    return np.sign(z) * np.maximum(np.abs(z) - gamma, 0)
+
+def elastic_net_cd(X, y, alpha=1.0, l1_ratio=0.5, max_iter=1000, tol=1e-6):
+    """Elastic Net via coordinate descent."""
+    n, p = X.shape
+    beta = np.zeros(p)
+    intercept = y.mean()
+
+    for iteration in range(max_iter):
+        beta_old = beta.copy()
+        for j in range(p):
+            r_j = y - intercept - X @ beta + X[:, j] * beta[j]
+            z_j = X[:, j] @ r_j / n
+            gamma = alpha * l1_ratio
+            denom = (X[:, j] ** 2).sum() / n + alpha * (1 - l1_ratio)
+            beta[j] = soft_threshold(z_j, gamma) / denom
+
+        intercept = (y - X @ beta).mean()
+
+        if np.max(np.abs(beta - beta_old)) < tol:
+            break
+
+    return intercept, beta
+
+# Usage
+intercept, coefs = elastic_net_cd(X_train, y_train, alpha=1.0, l1_ratio=0.5)
+y_pred = X_test @ coefs + intercept</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Zou, H. &amp; Hastie, T. (2005). <em>Regularization and variable selection via the elastic net</em>. Journal of the Royal Statistical Society: Series B, 67(2), 301&ndash;320.</li>
+                    <li>Friedman, J., Hastie, T., &amp; Tibshirani, R. (2010). <em>Regularization paths for generalized linear models via coordinate descent</em>. Journal of Statistical Software, 33(1).</li>
+                    <li>Hastie, Tibshirani &amp; Friedman. <em>The Elements of Statistical Learning</em>, Chapter 3.4</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ols/" class="model-related__link">OLS Regression</a>
+                    <a href="../ridge/" class="model-related__link">Ridge Regression</a>
+                    <a href="../lasso/" class="model-related__link">Lasso Regression</a>
+                    <a href="../polynomial/" class="model-related__link">Polynomial Regression</a>
+                    <a href="../bayesian-linear/" class="model-related__link">Bayesian Linear</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+        MLZoo.diagram.drawFitLine(data.params.slope, data.params.intercept);
+
+        // Stats display
+        var statsEl = document.getElementById('diagram-stats');
+        function updateStats(fit, lambda, alpha) {
+            if (!statsEl) return;
+            var label = '';
+            if (alpha === 0) label = ' (Ridge)';
+            else if (alpha === 1) label = ' (Lasso)';
+            statsEl.innerHTML =
+                'Fitted: y = ' + fit.slope + 'x + ' + fit.intercept +
+                ' &nbsp;|&nbsp; R&sup2; = ' + fit.rSquared +
+                ' &nbsp;|&nbsp; RMSE = ' + fit.rmse +
+                ' &nbsp;|&nbsp; &lambda; = ' + lambda +
+                ' &nbsp;|&nbsp; &alpha; = ' + alpha + label;
+        }
+        updateStats(
+            { slope: data.params.slope, intercept: data.params.intercept, rSquared: data.stats.rSquared, rmse: data.stats.rmse },
+            data.params.lambda,
+            data.params.alpha
+        );
+
+        // Redraw function
+        function redrawFit(lambda, alpha) {
+            var fit = data.computeFit(lambda, alpha);
+            data.params.slope = fit.slope;
+            data.params.intercept = fit.intercept;
+            data.stats.rSquared = fit.rSquared;
+            data.stats.rmse = fit.rmse;
+            data.params.lambda = lambda;
+            data.params.alpha = alpha;
+
+            MLZoo.diagram.clear();
+            MLZoo.diagram.drawPoints(data.points);
+            MLZoo.diagram.drawFitLine(fit.slope, fit.intercept);
+
+            // Re-draw OLS reference if toggled on
+            if (showOLS) drawOLSLine();
+
+            updateStats(fit, lambda, alpha);
+        }
+
+        // Lambda slider
+        var lambdaSlider = document.querySelector('#slider-lambda .model-slider__input');
+        var lambdaValue  = document.querySelector('#slider-lambda .model-slider__value');
+        var currentLambda = 1;
+        var currentAlpha = 0.5;
+
+        lambdaSlider.addEventListener('input', function () {
+            currentLambda = parseFloat(this.value);
+            lambdaValue.textContent = currentLambda.toFixed(1);
+            redrawFit(currentLambda, currentAlpha);
+        });
+
+        // Alpha slider
+        var alphaSlider = document.querySelector('#slider-alpha .model-slider__input');
+        var alphaValue  = document.querySelector('#slider-alpha .model-slider__value');
+
+        alphaSlider.addEventListener('input', function () {
+            currentAlpha = parseFloat(this.value);
+            alphaValue.textContent = currentAlpha.toFixed(2);
+            redrawFit(currentLambda, currentAlpha);
+        });
+
+        // Toggle OLS reference line
+        var showOLS = false;
+        var olsFit = data.computeFit(0, 0);
+
+        function drawOLSLine() {
+            var xd = data.config.xDomain;
+            var grp = MLZoo.diagram.getGroup();
+            var scales = MLZoo.diagram.getScales();
+            grp.append('line')
+                .attr('class', 'ols-ref-line')
+                .attr('x1', scales.x(xd[0]))
+                .attr('y1', scales.y(olsFit.slope * xd[0] + olsFit.intercept))
+                .attr('x2', scales.x(xd[1]))
+                .attr('y2', scales.y(olsFit.slope * xd[1] + olsFit.intercept))
+                .attr('stroke', '#3fb950')
+                .attr('stroke-width', 2)
+                .attr('stroke-dasharray', '6 4')
+                .attr('opacity', 0.7);
+        }
+
+        document.getElementById('btn-toggle-ols').addEventListener('click', function () {
+            showOLS = !showOLS;
+            this.textContent = showOLS ? 'Hide OLS Line' : 'Show OLS Line';
+            if (showOLS) {
+                drawOLSLine();
+            } else {
+                d3.selectAll('.ols-ref-line').remove();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

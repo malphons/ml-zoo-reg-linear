@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bayesian Linear Regression — ML Zoo</title>
+    <meta name="description" content="Interactive deep-dive into Bayesian Linear Regression with D3.js visualization showing posterior uncertainty.">
+
+    <style>
+        :root {
+            --bg-primary:#0d1117;--bg-secondary:#161b22;--bg-card:#1c2128;
+            --bg-card-hover:#272d36;--bg-input:#21262d;
+            --text-primary:#e6edf3;--text-secondary:#8b949e;--text-muted:#6e7681;
+            --text-link:#58a6ff;--border-default:#30363d;--border-muted:#21262d;
+            --radius-sm:6px;--radius-md:10px;--transition:.2s ease;
+        }
+        :root[data-theme="light"] {
+            --bg-primary:#ffffff;--bg-secondary:#f6f8fa;--bg-card:#ffffff;
+            --bg-card-hover:#f3f4f6;--bg-input:#f6f8fa;
+            --text-primary:#1f2328;--text-secondary:#656d76;--text-muted:#8b949e;
+            --text-link:#0969da;--border-default:#d0d7de;--border-muted:#d8dee4;
+        }
+        *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+             color:var(--text-primary);background:var(--bg-primary);-webkit-font-smoothing:antialiased;
+             line-height:1.6}
+    </style>
+    <link rel="stylesheet" href="../../css/model.css">
+
+    <!-- KaTeX -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+    <div class="model-page">
+
+        <!-- Navigation -->
+        <nav class="model-nav">
+            <a href="../../../../" class="model-nav__back">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 12H5M12 19l-7-7 7-7"/>
+                </svg>
+                Back to ML Zoo
+            </a>
+        </nav>
+
+        <!-- Hero -->
+        <section class="model-hero">
+            <h1 class="model-hero__title">Bayesian Linear Regression</h1>
+            <div class="model-hero__meta">
+                <span class="model-hero__badge" style="background:#58a6ff;color:#fff">Regression</span>
+                <span class="model-hero__badge" style="background:rgba(88,166,255,.15);color:#58a6ff">Linear</span>
+                <span class="model-hero__year">Est. 1770</span>
+            </div>
+            <p class="model-hero__desc">
+                Places priors on regression coefficients and computes a full posterior distribution over parameters.
+            </p>
+        </section>
+
+        <!-- Interactive Diagram -->
+        <div class="model-diagram">
+            <div class="model-diagram__controls">
+                <button class="model-diagram__btn model-diagram__btn--active-toggle" id="btn-toggle-band">Hide Band</button>
+                <button class="model-diagram__btn" id="btn-toggle-samples">Show Samples</button>
+                <button class="model-diagram__btn" id="btn-toggle-true">Show True Line</button>
+                <button class="model-diagram__btn" onclick="MLZoo.diagram.resetZoom()">Reset View</button>
+            </div>
+            <div id="diagram-container"></div>
+            <div id="diagram-stats" style="padding:8px 0 0;font-size:.78rem;color:var(--text-muted)"></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="model-tabs">
+            <button class="model-tab-btn model-tab-btn--active" data-tab="overview">Overview</button>
+            <button class="model-tab-btn" data-tab="howto">How It Works</button>
+            <button class="model-tab-btn" data-tab="math">Math</button>
+            <button class="model-tab-btn" data-tab="code">Code</button>
+            <button class="model-tab-btn" data-tab="references">References</button>
+        </div>
+
+        <!-- Tab: Overview -->
+        <div class="model-tab-content model-tab-content--active" id="tab-overview">
+            <div class="model-section">
+                <h2>Overview</h2>
+                <p>
+                    Bayesian Linear Regression treats regression coefficients as random variables with
+                    prior distributions. Instead of producing a single point estimate (like OLS), it
+                    computes a full <strong>posterior distribution</strong> over all possible parameter values.
+                    This naturally provides uncertainty quantification: the shaded band in the diagram above
+                    shows the &plusmn;2&sigma; predictive interval.
+                </p>
+
+                <h3>Why Bayesian?</h3>
+                <ul>
+                    <li><strong>Uncertainty quantification:</strong> Know <em>how confident</em> the model is at every point, not just its best guess.</li>
+                    <li><strong>Small data regime:</strong> With only 10 data points (as shown above), OLS has wide confidence intervals. The Bayesian approach uses priors to regularize and provides calibrated uncertainty.</li>
+                    <li><strong>Prior knowledge:</strong> Encode domain expertise into the prior (e.g., coefficients should be small, slope should be positive).</li>
+                    <li><strong>No overfitting:</strong> Bayesian model averaging naturally penalizes complexity (Occam's razor).</li>
+                </ul>
+
+                <h3>When to Use</h3>
+                <ul>
+                    <li>You have small datasets where uncertainty matters</li>
+                    <li>You need calibrated prediction intervals</li>
+                    <li>You have informative prior knowledge about the parameters</li>
+                    <li>You want to quantify model uncertainty for decision-making</li>
+                    <li>Online learning: sequentially update the posterior as new data arrives</li>
+                </ul>
+
+                <div class="model-proscons">
+                    <div class="model-pros">
+                        <h4>Pros</h4>
+                        <ul>
+                            <li>Full posterior &mdash; uncertainty quantification is built in</li>
+                            <li>Natural regularization via the prior</li>
+                            <li>Principled model comparison (marginal likelihood)</li>
+                            <li>Works well with small datasets</li>
+                            <li>Sequential updating: prior &rarr; posterior &rarr; new prior</li>
+                        </ul>
+                    </div>
+                    <div class="model-cons">
+                        <h4>Cons</h4>
+                        <ul>
+                            <li>Requires specifying a prior (can be subjective)</li>
+                            <li>Conjugate case only works for Gaussian likelihood + Gaussian prior</li>
+                            <li>General case requires MCMC or variational inference (expensive)</li>
+                            <li>Posterior can be sensitive to prior with small data</li>
+                            <li>Computational cost scales with number of posterior samples needed</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: How It Works -->
+        <div class="model-tab-content" id="tab-howto">
+            <div class="model-section">
+                <h2>How It Works</h2>
+                <p>
+                    The Bayesian approach treats the regression coefficients $\beta$ as random variables
+                    and uses Bayes' theorem to update beliefs:
+                </p>
+                <ol style="color:var(--text-secondary);padding-left:20px;margin-bottom:16px">
+                    <li style="margin-bottom:8px">
+                        <strong>Specify a prior:</strong> Before seeing data, encode beliefs about $\beta$.
+                        A common choice is $\beta \sim \mathcal{N}(\mu_0, \Sigma_0)$.
+                        A vague prior ($\Sigma_0 = \tau^2 I$ with large $\tau$) expresses little prior knowledge.
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Define the likelihood:</strong> The probability of the data given the parameters:
+                        $p(y \mid X, \beta) = \mathcal{N}(X\beta, \sigma^2 I)$
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Compute the posterior:</strong> Apply Bayes' theorem:
+                        $p(\beta \mid X, y) \propto p(y \mid X, \beta) \, p(\beta)$. With Gaussian prior and Gaussian
+                        likelihood, the posterior is also Gaussian (conjugacy).
+                    </li>
+                    <li style="margin-bottom:8px">
+                        <strong>Make predictions:</strong> For a new input $x^*$, integrate over
+                        all possible $\beta$ values, weighted by the posterior:
+                        $p(y^* \mid x^*, X, y) = \int p(y^* \mid x^*, \beta) \, p(\beta \mid X, y) \, d\beta$
+                    </li>
+                </ol>
+                <p>
+                    The diagram shows: the solid line is the posterior mean (most likely fit), the shaded band
+                    represents the &plusmn;2&sigma; predictive interval, and the semi-transparent lines are
+                    individual samples from the posterior distribution. Note how the band widens at the
+                    edges where there is less data &mdash; the model correctly expresses higher uncertainty there.
+                </p>
+            </div>
+        </div>
+
+        <!-- Tab: Math -->
+        <div class="model-tab-content" id="tab-math">
+            <div class="model-section">
+                <h2>Key Equations</h2>
+
+                <div class="model-math">
+                    <div class="model-math__label">Prior</div>
+                    <p>$$p(\beta) = \mathcal{N}(\mu_0, \Sigma_0)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Likelihood</div>
+                    <p>$$p(y \mid X, \beta) = \mathcal{N}(X\beta, \sigma^2 I)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Posterior (via Bayes' Theorem)</div>
+                    <p>$$p(\beta \mid X, y) = \mathcal{N}(\mu_n, \Sigma_n)$$</p>
+                    <p>$$\Sigma_n = \left(\Sigma_0^{-1} + \frac{1}{\sigma^2}X^TX\right)^{-1}$$</p>
+                    <p>$$\mu_n = \Sigma_n\left(\Sigma_0^{-1}\mu_0 + \frac{1}{\sigma^2}X^Ty\right)$$</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Predictive Distribution</div>
+                    <p>$$p(y^* \mid x^*, X, y) = \mathcal{N}\!\left(\phi(x^*)^T\mu_n,\; \sigma^2 + \phi(x^*)^T\Sigma_n\phi(x^*)\right)$$</p>
+                    <p>where $\phi(x^*) = [1, x^*]^T$ is the feature vector for the new input.</p>
+                </div>
+
+                <div class="model-math">
+                    <div class="model-math__label">Connection to Ridge Regression</div>
+                    <p>With a Gaussian prior $\beta \sim \mathcal{N}(0, \tau^2 I)$, the posterior mean $\mu_n$
+                    is identical to the Ridge regression estimate with $\lambda = \sigma^2 / \tau^2$:</p>
+                    <p>$$\mu_n = \left(X^TX + \frac{\sigma^2}{\tau^2}I\right)^{-1}X^Ty$$</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Code -->
+        <div class="model-tab-content" id="tab-code">
+            <div class="model-section">
+                <h2>scikit-learn</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>from sklearn.linear_model import BayesianRidge
+from sklearn.metrics import mean_squared_error, r2_score
+
+# Fit Bayesian Ridge Regression
+model = BayesianRidge()
+model.fit(X_train, y_train)
+
+# Predict with uncertainty
+y_pred, y_std = model.predict(X_test, return_std=True)
+
+# Evaluate
+print(f"Coefficients: {model.coef_}")
+print(f"Intercept:    {model.intercept_:.4f}")
+print(f"R-squared:    {r2_score(y_test, y_pred):.4f}")
+print(f"RMSE:         {mean_squared_error(y_test, y_pred, squared=False):.4f}")
+print(f"Alpha (noise precision): {model.alpha_:.4f}")
+print(f"Lambda (weight precision): {model.lambda_:.4f}")
+
+# 95% prediction intervals
+lower = y_pred - 1.96 * y_std
+upper = y_pred + 1.96 * y_std
+print(f"Mean interval width: {(upper - lower).mean():.4f}")</code></pre>
+                </div>
+
+                <h2>From Scratch (NumPy)</h2>
+                <div class="model-code">
+                    <div class="model-code__label">Python</div>
+                    <pre><code>import numpy as np
+
+def bayesian_lr_fit(X, y, sigma2=None, tau2=100.0):
+    """Bayesian linear regression with conjugate Gaussian prior.
+
+    Prior:  beta ~ N(0, tau2 * I)
+    Likelihood: y | X, beta ~ N(X @ beta, sigma2 * I)
+    """
+    n, p = X.shape
+
+    # Estimate sigma^2 from OLS if not provided
+    if sigma2 is None:
+        beta_ols = np.linalg.lstsq(X, y, rcond=None)[0]
+        residuals = y - X @ beta_ols
+        sigma2 = np.sum(residuals ** 2) / (n - p)
+
+    # Prior precision
+    Sigma0_inv = np.eye(p) / tau2
+
+    # Posterior covariance and mean
+    Sigma_n = np.linalg.inv(Sigma0_inv + X.T @ X / sigma2)
+    mu_n = Sigma_n @ (X.T @ y / sigma2)
+
+    return mu_n, Sigma_n, sigma2
+
+def bayesian_lr_predict(x_new, mu_n, Sigma_n, sigma2):
+    """Predictive distribution for new inputs."""
+    pred_mean = x_new @ mu_n
+    pred_var = sigma2 + np.diag(x_new @ Sigma_n @ x_new.T)
+    pred_std = np.sqrt(pred_var)
+    return pred_mean, pred_std
+
+# Usage
+X_aug = np.column_stack([np.ones(len(X_train)), X_train])
+mu_n, Sigma_n, sigma2 = bayesian_lr_fit(X_aug, y_train)
+
+X_test_aug = np.column_stack([np.ones(len(X_test)), X_test])
+y_pred, y_std = bayesian_lr_predict(X_test_aug, mu_n, Sigma_n, sigma2)
+
+# Draw posterior samples
+beta_samples = np.random.multivariate_normal(mu_n, Sigma_n, size=100)
+print(f"Posterior mean: {mu_n}")
+print(f"Posterior std:  {np.sqrt(np.diag(Sigma_n))}")</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: References -->
+        <div class="model-tab-content" id="tab-references">
+            <div class="model-section">
+                <h2>Key References</h2>
+                <ul>
+                    <li>Lindley, D. V. &amp; Smith, A. F. M. (1972). <em>Bayes estimates for the linear model</em>. Journal of the Royal Statistical Society: Series B, 34(1), 1&ndash;41.</li>
+                    <li>Hastie, Tibshirani &amp; Friedman. <em>The Elements of Statistical Learning</em>, Chapter 3.6</li>
+                    <li>Bishop, C. M. <em>Pattern Recognition and Machine Learning</em>, Chapter 3.3 (Bayesian Linear Regression)</li>
+                    <li>Murphy, K. P. <em>Machine Learning: A Probabilistic Perspective</em>, Chapter 7</li>
+                </ul>
+
+                <h3>Related Models</h3>
+                <div class="model-related">
+                    <a href="../ols/" class="model-related__link">OLS Regression</a>
+                    <a href="../ridge/" class="model-related__link">Ridge Regression</a>
+                    <a href="../lasso/" class="model-related__link">Lasso Regression</a>
+                    <a href="../elastic-net/" class="model-related__link">Elastic Net</a>
+                    <a href="../polynomial/" class="model-related__link">Polynomial Regression</a>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/data.js"></script>
+    <script src="../../js/shared-diagram.js"></script>
+
+    <script>
+    (function () {
+        // Theme from localStorage
+        var t = localStorage.getItem('mlzoo_theme');
+        if (t) document.documentElement.setAttribute('data-theme', t);
+
+        // Tab switching
+        document.querySelectorAll('.model-tab-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.querySelectorAll('.model-tab-btn').forEach(function (b) {
+                    b.classList.remove('model-tab-btn--active');
+                });
+                document.querySelectorAll('.model-tab-content').forEach(function (c) {
+                    c.classList.remove('model-tab-content--active');
+                });
+                btn.classList.add('model-tab-btn--active');
+                var tab = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                if (tab) tab.classList.add('model-tab-content--active');
+            });
+        });
+
+        // KaTeX auto-render
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderMathInElement !== 'undefined') {
+                renderMathInElement(document.body, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false }
+                    ]
+                });
+            }
+        });
+
+        // Init diagram
+        var data = window.MLZoo.modelData;
+        MLZoo.diagram.init('#diagram-container', data.config);
+        MLZoo.diagram.drawPoints(data.points);
+
+        // Draw posterior mean line as a curve (smooth line through points)
+        MLZoo.diagram.drawCurve(data.meanLine, { color: '#58a6ff', width: 2.5 });
+
+        // Draw confidence band (shown by default)
+        var showBand = true;
+        MLZoo.diagram.drawBand(data.upperBand, data.lowerBand, { color: '#58a6ff', opacity: 0.12 });
+
+        // Stats display
+        var statsEl = document.getElementById('diagram-stats');
+        if (statsEl) {
+            statsEl.innerHTML =
+                'Posterior mean: y = ' + data.params.slopeMean + 'x + ' + data.params.interceptMean +
+                ' &nbsp;|&nbsp; R&sup2; = ' + data.stats.rSquared +
+                ' &nbsp;|&nbsp; RMSE = ' + data.stats.rmse +
+                ' &nbsp;|&nbsp; &sigma; = ' + data.params.sigma +
+                ' &nbsp;|&nbsp; n = ' + data.stats.n +
+                ' &nbsp;|&nbsp; slope &plusmn; ' + data.params.slopeStd +
+                ', intercept &plusmn; ' + data.params.interceptStd;
+        }
+
+        // Helper to redraw all active layers
+        function redrawAll() {
+            MLZoo.diagram.clear();
+            MLZoo.diagram.drawPoints(data.points);
+
+            if (showBand) {
+                MLZoo.diagram.drawBand(data.upperBand, data.lowerBand, { color: '#58a6ff', opacity: 0.12 });
+            }
+
+            MLZoo.diagram.drawCurve(data.meanLine, { color: '#58a6ff', width: 2.5 });
+
+            if (showSamples) {
+                drawPosteriorSamples();
+            }
+
+            if (showTrue) {
+                drawTrueLine();
+            }
+        }
+
+        // Toggle confidence band
+        document.getElementById('btn-toggle-band').addEventListener('click', function () {
+            showBand = !showBand;
+            this.textContent = showBand ? 'Hide Band' : 'Show Band';
+            redrawAll();
+        });
+
+        // Toggle posterior samples
+        var showSamples = false;
+
+        function drawPosteriorSamples() {
+            var grp = MLZoo.diagram.getGroup();
+            var scales = MLZoo.diagram.getScales();
+
+            var colors = ['#f0883e', '#da3633', '#a371f7', '#3fb950', '#db61a2',
+                          '#f78166', '#7ee787', '#79c0ff', '#d2a8ff', '#ff7b72'];
+
+            data.posteriorSamples.forEach(function (sampleLine, idx) {
+                var lineGen = d3.line()
+                    .x(function (d) { return scales.x(d.x); })
+                    .y(function (d) { return scales.y(d.y); });
+
+                grp.append('path')
+                    .attr('class', 'posterior-sample')
+                    .attr('d', lineGen(sampleLine))
+                    .attr('fill', 'none')
+                    .attr('stroke', colors[idx % colors.length])
+                    .attr('stroke-width', 1.2)
+                    .attr('opacity', 0)
+                    .transition()
+                    .duration(400)
+                    .delay(idx * 60)
+                    .attr('opacity', 0.35);
+            });
+        }
+
+        document.getElementById('btn-toggle-samples').addEventListener('click', function () {
+            showSamples = !showSamples;
+            this.textContent = showSamples ? 'Hide Samples' : 'Show Samples';
+            if (showSamples) {
+                drawPosteriorSamples();
+            } else {
+                d3.selectAll('.posterior-sample').remove();
+            }
+        });
+
+        // Toggle true line
+        var showTrue = false;
+
+        function drawTrueLine() {
+            var xd = data.config.xDomain;
+            var grp = MLZoo.diagram.getGroup();
+            var scales = MLZoo.diagram.getScales();
+            grp.append('line')
+                .attr('class', 'true-line')
+                .attr('x1', scales.x(xd[0]))
+                .attr('y1', scales.y(data.stats.trueSlope * xd[0] + data.stats.trueIntercept))
+                .attr('x2', scales.x(xd[1]))
+                .attr('y2', scales.y(data.stats.trueSlope * xd[1] + data.stats.trueIntercept))
+                .attr('stroke', '#3fb950')
+                .attr('stroke-width', 2)
+                .attr('stroke-dasharray', '6 4')
+                .attr('opacity', 0.7);
+        }
+
+        document.getElementById('btn-toggle-true').addEventListener('click', function () {
+            showTrue = !showTrue;
+            this.textContent = showTrue ? 'Hide True Line' : 'Show True Line';
+            if (showTrue) {
+                drawTrueLine();
+            } else {
+                d3.selectAll('.true-line').remove();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>
